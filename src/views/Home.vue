@@ -1,78 +1,52 @@
 <template>
     <div class="home">
-        <h1 class="titulo">{{ buscando ? 'Resultados de búsqueda' : 'PELÍCULAS POPULARES' }}</h1>
+        <h1 class="titulo">Películas Populares</h1>
 
-        <SearchBar @buscar="buscarPeliculas" @limpiar="cargarPopulares" />
+        <FilterBar />
 
-        <!-- Muestra un mensaje mientras carga -->
-        <div v-if="cargando" class="loading">Cargando películas... 🎬</div>
-
-        <!-- Muestra error si algo falla -->
-        <div v-else-if="error" class="error">{{ error }}</div>
-
-        <!-- Grilla de películas -->
-        <div v-else class="grid">
-            <MovieCard v-for="pelicula in peliculas" :key="pelicula.id" :movie="pelicula" />
+        <div v-if="store.cargando" class="estado">
+            <div class="spinner"></div>
+            <p>Cargando películas...</p>
         </div>
 
-        <!-- Sin resultados -->
-        <div v-if="!cargando && peliculas.length === 0" class="empty">
-            No se encontraron películas 😕
+        <div v-else-if="store.error" class="estado error">
+            <p>{{ store.error }}</p>
+            <button @click="store.cargarPeliculas()" class="btn-reintentar">Reintentar</button>
+        </div>
+
+        <div v-else-if="store.peliculasFiltradas.length === 0" class="estado">
+            <p>🎬 No se encontraron películas con esos filtros.</p>
+            <button @click="limpiarFiltros" class="btn-reintentar">Limpiar filtros</button>
+        </div>
+
+        <div v-else class="grid">
+            <MovieCard v-for="pelicula in store.peliculasFiltradas" :key="pelicula.id" :movie="pelicula" />
         </div>
     </div>
 </template>
 
 <script>
-import axios from 'axios'
-import { API_KEY, BASE_URL } from '../config'
+import { useMoviesStore } from '../stores/movies'
 import MovieCard from '../components/MovieCard.vue'
-import SearchBar from '../components/SearchBar.vue'
+import FilterBar from '../components/FilterBar.vue'
 
 export default {
     name: 'HomeView',
-    components: { MovieCard, SearchBar },
-    data() {
-        return {
-            peliculas: [],   
-            cargando: true,  
-            error: null,     
-            buscando: false  
+    components: { MovieCard, FilterBar },
+    setup() {
+        const store = useMoviesStore()
+
+        // Carga películas y géneros al entrar
+        store.cargarPeliculas()
+        store.cargarGeneros()
+
+        function limpiarFiltros() {
+            store.busqueda = ''
+            store.filtroGenero = ''
+            store.ordenamiento = 'popularidad'
         }
-    },
-    mounted() {
-        this.cargarPopulares()
-    },
-    methods: {
-        async cargarPopulares() {
-            this.cargando = true
-            this.buscando = false
-            this.error = null
-            try {
-                const res = await axios.get(`${BASE_URL}/movie/popular`, {
-                    params: { api_key: API_KEY, language: 'es-ES', page: 1 }
-                })
-                this.peliculas = res.data.results
-            } catch (e) {
-                this.error = 'Error al cargar las películas. Verifica tu API Key.'
-            } finally {
-                this.cargando = false
-            }
-        },
-        async buscarPeliculas(query) {
-            this.cargando = true
-            this.buscando = true
-            this.error = null
-            try {
-                const res = await axios.get(`${BASE_URL}/search/movie`, {
-                    params: { api_key: API_KEY, language: 'es-ES', query }
-                })
-                this.peliculas = res.data.results
-            } catch (e) {
-                this.error = 'Error al buscar películas.'
-            } finally {
-                this.cargando = false
-            }
-        }
+
+        return { store, limpiarFiltros }
     }
 }
 </script>
@@ -111,5 +85,29 @@ export default {
 
 .error {
     color: #e50914;
+}
+
+.spinner {
+    width: 40px;
+    height: 40px;
+    border: 4px solid #333;
+    border-top-color: #e50914;
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+.btn-reintentar {
+    padding: 10px 20px;
+    background: #e50914;
+    color: white;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
 }
 </style>
